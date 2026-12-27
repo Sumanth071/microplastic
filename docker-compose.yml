@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: microplastic-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-microplastic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-microplastic_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-microplastic_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-microplastic} -d ${POSTGRES_DB:-microplastic_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: microplastic-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: microplastic-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-microplastic}:${POSTGRES_PASSWORD:-microplastic_secret}@postgres:5432/${POSTGRES_DB:-microplastic_db}
+      SECRET_KEY: ${SECRET_KEY:-change-this-secret-key-in-production-64-chars}
+      USE_CELERY: "true"
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      STORAGE_DIR: /app/storage
+      DATASETS_DIR: /app/datasets
+      ML_MODELS_DIR: /app/ml_models
+      YOLO_MODEL_PATH: /app/ml_models/detection/best.pt
+      SEGMENTATION_MODEL_PATH: /app/ml_models/segmentation/mnv4_conv_m_fpn_best.pth
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./storage:/app/storage
+      - ./datasets:/app/datasets
+      - ./ml_models:/app/ml_models
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: microplastic-worker
+    command: celery -A app.workers.job_runner.celery_app worker --loglevel=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-microplastic}:${POSTGRES_PASSWORD:-microplastic_secret}@postgres:5432/${POSTGRES_DB:-microplastic_db}
+      USE_CELERY: "true"
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      STORAGE_DIR: /app/storage
+      DATASETS_DIR: /app/datasets
+      ML_MODELS_DIR: /app/ml_models
+    volumes:
+      - ./storage:/app/storage
+      - ./datasets:/app/datasets
+      - ./ml_models:/app/ml_models
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: microplastic-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  postgres_data:

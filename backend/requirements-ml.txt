@@ -1,0 +1,4 @@
+# Optional live AI inference dependencies (install for live YOLO + MNv4-Conv-M-FPN inference)
+torch>=2.4.0
+torchvision>=0.19.0
+ultralytics>=8.3.0

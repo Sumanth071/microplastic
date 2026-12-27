@@ -1,0 +1,14 @@
+# Microplastic Detection Dataset (Ultralytics YOLO format)
+# Place your labeled images and YOLO .txt label files in the folders below.
+
+path: ./datasets/yolo
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: Sphere
+  1: Fragment
+  2: Fibre
+  3: Film
+  4: Foam
