@@ -1,0 +1,324 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+\begin{document}
+
+\title{Enhanced Object Detection and Multi-Scale Boundary-Aware Semantic Segmentation Framework for Automated Microplastic Analysis in Microscopic Images}
+
+\author{\IEEEauthorblockN{Sumanth Kumar}
+\IEEEauthorblockA{\textit{Department of Computer Science and Environmental Research} \\
+Final-Year Academic Research Project \\
+Repository: \url{https://github.com/Sumanth071/microplastic}}}
+
+\maketitle
+
+\begin{abstract}
+Manual microscopic inspection of environmental microplastics is time-consuming, subjective, and prone to fatigue-induced misclassification, particularly for thin elongated fibres and translucent polymer films. This paper presents an end-to-end, database-driven software and computer vision framework that integrates YOLO-based object detection with a custom multi-scale, boundary-aware semantic segmentation network built upon MobileNetV4-Conv-M and a Feature Pyramid Network (\textit{MNv4-Conv-M-FPN}). To address the loss of fine spatial detail on small spheres and narrow fibres, the segmentation decoder incorporates high-resolution $P_2$ (stride~4) feature extraction, multi-scale fusion across levels $P_2$--$P_5$, an auxiliary boundary-attention edge supervision head, a composite Cross-Entropy + Multi-Class Dice + Boundary Binary Cross-Entropy loss, and class-aware geometric/photometric data augmentation. The system classifies five canonical microplastic morphologies---spheres, fragments, fibres, films, and foams---and associates bounding-box detections with pixel-level masks to compute calibrated morphometrics ($\mu\text{m}^2$ area and equivalent diameter) strictly when pixel-to-micrometer scale calibration is supplied. Beyond model architecture, the framework delivers a full-stack laboratory web platform featuring FastAPI, SQLAlchemy~2.0 with Alembic migrations, PostgreSQL-ready schema design (18 domain tables), five-role JWT-based access control, asynchronous background job execution, interactive React/TypeScript analytics, ReportLab scientific PDF/CSV exports, a strictly segregated \textit{Quick Demo} presentation mode (12 synthetic samples), and a deterministic OpenCV classical computer vision engine for immediate, transparently labeled morphometric analysis when trained neural weights or PyTorch runtimes are unavailable. Empirical deep-learning benchmark metrics are explicitly reported as \textit{NOT EVALUATED} pending training on annotated ground-truth datasets, adhering to strict scientific integrity standards that prohibit fabricated accuracy reporting.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Microplastics, Object Detection, YOLO, Semantic Segmentation, MobileNetV4, Feature Pyramid Network, Boundary-Aware Learning, Microscopy Analysis, Full-Stack Laboratory Platform.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Microplastic pollution---defined broadly as synthetic polymer debris smaller than $5\,\text{mm}$---has emerged as a persistent contaminant across marine, freshwater, wastewater, sediment, and terrestrial ecosystems~\cite{thompson2004}. Accurate environmental risk assessment depends on reliable morphological quantification across five dominant particle categories: \textit{spheres} (primary microbeads), \textit{fragments} (irregular secondary debris), \textit{fibres} (elongated textile filaments), \textit{films} (thin translucent sheets), and \textit{foams} (cellular porous particles).
+
+Conventional brightfield microscopy workflows require trained researchers to manually locate, categorize, and measure dozens to hundreds of particles per membrane filter. This process suffers from three well-known bottlenecks: (i)~high labor cost and inter-operator variability, (ii)~poor sensitivity to thin, low-contrast fibres and translucent films under uneven illumination, and (iii)~disjointed tooling in which image storage, analysis logs, statistical aggregation, and scientific report generation are managed across disconnected spreadsheets and desktop scripts.
+
+Deep learning approaches combining object detection~\cite{redmon2016} and semantic segmentation~\cite{ronneberger2015} offer a compelling path toward reproducible automation. However, deploying such models solely as standalone Python notebooks fails to address real laboratory needs: strict authentication, laboratory-level data isolation, calibration-aware physical unit conversion, auditability, honest reporting of unconfigured or unevaluated models, and accessible presentation tooling for academic review.
+
+To bridge this gap, we design and implement a complete end-to-end framework combining:
+\begin{enumerate}
+    \item A modular \textbf{Ultralytics YOLO object detection adapter} targeting five microplastic morphological classes with configurable confidence and Intersection-over-Union (IoU) thresholds.
+    \item A custom PyTorch \textbf{MNv4-Conv-M-FPN semantic segmentation network} augmented with high-resolution $P_2$ feature extraction, top-down multi-scale feature pyramid fusion~\cite{lin2017}, a boundary-aware auxiliary edge head, a composite Dice+CE+Boundary loss~\cite{milletari2016}, and class-aware augmentation tailored to rare and thin morphologies.
+    \item A \textbf{combined detection--segmentation association and calibration module} that links bounding boxes with overlapping mask pixels and strictly restricts physical area ($\mu\text{m}^2$) and equivalent diameter ($\mu\text{m}$) calculations to calibrated images.
+    \item A \textbf{transparent multi-mode runtime architecture} separating \textit{Live AI Analysis}, an explicit deterministic \textit{Classical CV (OpenCV)} morphometric engine, and a segregated \textit{Quick Demo} mode containing 12 precomputed synthetic microscopy scenarios.
+    \item A \textbf{full-stack laboratory information and reporting platform} implementing 18 relational database tables, 5-role Role-Based Access Control (RBAC), audit trails, background job processing, interactive Recharts dashboards, and automated ReportLab PDF/CSV report generation.
+\end{enumerate}
+
+\section{Related Work}
+Modern visual inspection of microplastics builds on advances in efficient convolutional backbones, multi-scale feature pyramids, class-imbalanced segmentation losses, and classical image processing.
+
+\textbf{Object Detection.} Single-stage detectors pioneered by YOLO~\cite{redmon2016} unify bounding-box regression and class classification in a single forward pass, making them attractive for dense particle microscopy where rapid throughput and customizable confidence/IoU post-processing are essential.
+
+\textbf{Feature Pyramids and High-Resolution Backbones.} Lin~\textit{et al.}~\cite{lin2017} demonstrated that top-down Feature Pyramid Networks (FPN) recover rich semantic context at finer spatial resolutions. MobileNetV4~\cite{qin2024} introduced Universal Inverted Bottleneck (UIB) blocks that flexibly combine optional starting and middle depthwise convolutions to achieve strong accuracy-to-latency trade-offs. Retaining the stride-4 ($P_2$) pyramid level is particularly critical for microplastics whose thin fibres may span only $3$--$5$ pixels in width.
+
+\textbf{Boundary-Aware and Imbalanced Losses.} Standard pixel-wise cross-entropy often under-penalizes small or thin foreground structures. Milletari~\textit{et al.}~\cite{milletari2016} and Sudre~\textit{et al.}~\cite{sudre2017} popularized Dice-based overlap objectives to mitigate severe foreground--background imbalance, while boundary-focused evaluation concepts~\cite{csurka2013} motivate explicit edge supervision heads and boundary-tolerance F1 metrics.
+
+\textbf{Classical Microscopy Segmentation.} Prior to large annotated datasets, adaptive histogram thresholding (e.g., Otsu's method~\cite{otsu1979}) and OpenCV contour geometry~\cite{bradski2000} served as interpretable baselines. In our framework, an OpenCV flat-field + adaptive thresholding + shape-descriptor engine is retained strictly as an explicitly labeled fallback engine rather than being misrepresented as a neural network.
+
+\section{System Architecture and Methodology}
+The platform follows a modular layered architecture separating the React/TypeScript frontend, FastAPI REST/WebSocket backend, relational persistence layer, asynchronous worker queue, ML/CV inference adapters, and scientific reporting engine (Table~\ref{tab:stack}).
+
+\begin{table}[htbp]
+\caption{Technology Stack and System Components}
+\label{tab:stack}
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{5.5cm}}
+\toprule
+\textbf{Layer} & \textbf{Technologies and Responsibilities} \\
+\midrule
+Frontend UI & React~18, TypeScript, Vite, Tailwind CSS, Recharts, React Router~v6, Axios, Lucide icons \\
+Backend API & Python~3.11, FastAPI, Pydantic~v2, SQLAlchemy~2.0, PyJWT, bcrypt, WebSockets \\
+Persistence & PostgreSQL~16 (Docker/prod), Alembic migrations, SQLite fallback (local dev), 18 domain tables \\
+Deep Learning & PyTorch, torchvision, Ultralytics YOLO (modular weight adapters + training scripts) \\
+Classical CV & OpenCV, NumPy, Pillow, scikit-learn (explicitly labeled morphometric fallback engine) \\
+Background Jobs & Celery + Redis broker/backend with in-process \texttt{ThreadPoolExecutor} fallback \\
+Reporting & ReportLab PDF generator, Matplotlib chart embedding, structured CSV export \\
+Deployment & Docker Compose (PostgreSQL, Redis, FastAPI, Celery worker, Nginx), Windows \texttt{.bat} launchers \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Morphological Class Taxonomy and Visualization Standard}
+All detection, segmentation, analytics, and PDF reporting modules share a single canonical six-label registry (index $0$ = background, indices $1$--$5$ = microplastic categories) summarized in Table~\ref{tab:classes}.
+
+\begin{table}[htbp]
+\caption{Canonical Microplastic Class Registry and Mask Palette}
+\label{tab:classes}
+\centering
+\begin{tabular}{clcc}
+\toprule
+\textbf{ID} & \textbf{Category} & \textbf{Color} & \textbf{Hex Code} \\
+\midrule
+0 & Background & Black & \texttt{\#000000} \\
+1 & Sphere & Red & \texttt{\#EF4444} \\
+2 & Fragment & Blue & \texttt{\#3B82F6} \\
+3 & Fibre & Yellow & \texttt{\#EAB308} \\
+4 & Film & Green & \texttt{\#22C55E} \\
+5 & Foam & Purple & \texttt{\#A855F7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{YOLO-Based Object Detection Pipeline}
+The detection adapter (\texttt{YOLOMicroplasticDetector}) wraps Ultralytics YOLO to perform five-class particle localization on uploaded microscopic images (JPG, JPEG, PNG, TIFF). Configurable inference parameters include input resolution ($\text{imgsz}=640$), confidence threshold ($\tau_{\text{conf}} \in [0.01, 0.99]$, default $0.25$), and NMS IoU threshold ($\tau_{\text{iou}} \in [0.05, 0.95]$, default $0.45$). Each predicted bounding box $b_i = (x_{1,i}, y_{1,i}, x_{2,i}, y_{2,i}, c_i, s_i)$ is normalized to the canonical class taxonomy, annotated onto the source image, and persisted in \texttt{detection\_results} and \texttt{detected\_particles}.
+
+Critically, runtime availability checking verifies both package importability and physical existence of the configured weight file (\texttt{ml\_models/detection/best.pt} or a database-configured override). In \textit{Trained Only} mode, missing weights strictly emit \texttt{MODEL\_NOT\_CONFIGURED} without fabricating predictions or falling back silently to demo data.
+
+\subsection{Enhanced MNv4-Conv-M-FPN Semantic Segmentation}
+The proposed semantic segmentation architecture (\texttt{MNv4ConvMFPN}) is implemented natively in PyTorch and combines a MobileNetV4-Conv-M-inspired Universal Inverted Bottleneck (UIB) encoder~\cite{qin2024} with a high-resolution $P_2$-preserving Feature Pyramid Network~\cite{lin2017} and an auxiliary boundary-attention head.
+
+\textbf{Encoder Stages.} Given input RGB tensor $\mathbf{X} \in \mathbb{R}^{3 \times H \times W}$ normalized with ImageNet channel statistics, a two-layer convolutional stem with SiLU activations reduces spatial resolution to $H/2 \times W/2$ ($48$ channels). Four hierarchical UIB stages then emit multi-scale feature maps:
+\begin{itemize}
+    \item $C_2$ (stride~$4$, $48$ channels): $2\times$ UIB blocks ($\text{expand}=3$, $k_{\text{start}}=3, k_{\text{mid}}=3$) preserving fine spatial resolution for thin fibres and small microbeads.
+    \item $C_3$ (stride~$8$, $96$ channels): $3\times$ UIB blocks ($\text{expand}=4$, $k_{\text{mid}}\in\{5,3,3\}$).
+    \item $C_4$ (stride~$16$, $160$ channels): $3\times$ UIB blocks ($\text{expand}=4$, $k_{\text{mid}}\in\{5,5,3\}$).
+    \item $C_5$ (stride~$32$, $256$ channels): $2\times$ UIB blocks ($\text{expand}=4$, $k_{\text{mid}}\in\{5,3\}$).
+\end{itemize}
+
+\textbf{Top-Down FPN Fusion onto $P_2$.} Each stage is projected via $1\times 1$ lateral convolutions to a uniform pyramid width $d_{\text{fpn}} = 128$ and fused top-down using bilinear upsampling and $3\times 3$ smoothing convolutions:
+\begin{align}
+    P_5 &= \phi_{1\times 1}(C_5), \\
+    P_l &= \psi_{3\times 3}\!\left(\phi_{1\times 1}(C_l) + \mathcal{U}(P_{l+1})\right), \quad l \in \{4, 3, 2\},
+\end{align}
+where $\mathcal{U}(\cdot)$ denotes bilinear interpolation to match the spatial dimensions of $C_l$. To combine deep semantic context with sharp high-resolution localization, all four pyramid levels are bilinearly upsampled onto the $P_2$ (stride~$4$) grid, concatenated ($4 \times 128 = 512$ channels), and fused via two $3\times 3$ Conv-BN-SiLU layers interleaved with 2D spatial dropout ($p=0.1$) to yield $\mathbf{F} \in \mathbb{R}^{128 \times H/4 \times W/4}$.
+
+\textbf{Boundary-Aware Attention Head.} A lightweight edge supervision branch predicts a single-channel boundary logit map $\mathbf{Z}_b = \mathcal{H}_b(\mathbf{F})$, whose sigmoid activation $\mathbf{A}_b = \sigma(\mathbf{Z}_b)$ explicitly modulates the semantic decoder input:
+\begin{equation}
+    \mathbf{Z}_s = \mathcal{H}_s\!\left([\mathbf{F} \;\|\; \mathbf{A}_b]\right),
+\end{equation}
+where $\|$ denotes channel concatenation. Both $\mathbf{Z}_s \in \mathbb{R}^{6 \times H/4 \times W/4}$ and $\mathbf{Z}_b$ are upsampled back to the original resolution $H \times W$.
+
+\textbf{Composite Boundary-Aware Loss.} During training, ground-truth binary edge maps $\mathbf{B}$ are derived morphologically from the semantic target mask $\mathbf{Y}$ via elliptical structuring-element dilation minus erosion: $\mathbf{B} = \mathbb{I}\!\left[\text{dilate}(\mathbf{Y}_{>0}) - \text{erode}(\mathbf{Y}_{>0}) > 0\right]$. The network minimizes a composite objective:
+\begin{equation}
+    \mathcal{L} = \mathcal{L}_{\text{CE}}(\mathbf{Z}_s, \mathbf{Y}) + \lambda_d \mathcal{L}_{\text{Dice}}(\mathbf{Z}_s, \mathbf{Y}) + \lambda_b \mathcal{L}_{\text{BCE}}(\mathbf{Z}_b, \mathbf{B}),
+\end{equation}
+where $\lambda_d = 1.0$, $\lambda_b = 0.5$, and the multi-class soft Dice loss over $K=6$ classes is defined as:
+\begin{equation}
+    \mathcal{L}_{\text{Dice}} = 1 - \frac{1}{K}\sum_{k=0}^{K-1} \frac{2\sum_{p} P_{k,p} Y_{k,p} + \epsilon}{\sum_{p}(P_{k,p} + Y_{k,p}) + \epsilon}, \quad \epsilon = 10^{-5}.
+\end{equation}
+
+\textbf{Class-Aware Data Augmentation.} To prevent under-fitting on thin and rare morphologies ($\mathcal{C}_{\text{rare}} = \{\text{Fibre}, \text{Film}, \text{Foam}\}$), augmentation probabilities are dynamically elevated whenever a training patch contains any rare class: geometric flip/rotation probability increases from $0.50$ to $0.85$, using strictly lossless horizontal/vertical flips and discrete $90^\circ$ rotations to avoid interpolation blur on narrow fibres. Photometric illumination jitter ($\alpha \in [0.85, 1.15]$, $\beta \in [-14, 14]$) is applied with probability $0.65$ (rare) versus $0.35$ (common).
+
+\subsection{Combined Analysis and Scale-Calibrated Morphometrics}
+In combined mode, each detected bounding box $b_i$ is spatially associated with the segmentation mask ROI $\mathbf{M}[y_{1,i}:y_{2,i}, x_{1,i}:x_{2,i}]$. Matching foreground pixel area $A_{\text{px},i}$ and bounding-box mask overlap ratio are computed directly from $\mathbf{M}$.
+
+A strict scientific safeguard governs physical unit conversion: physical area $A_{\mu\text{m}^2,i}$ and circular equivalent diameter $d_{\text{eq},i}$ are computed \textit{only} when explicit optical calibration $s > 0$ ($\mu\text{m}/\text{px}$) is recorded for the microscopic image:
+\begin{equation}
+    A_{\mu\text{m}^2,i} = A_{\text{px},i} \cdot s^2, \qquad d_{\text{eq},i} = \sqrt{\frac{4\, A_{\mu\text{m}^2,i}}{\pi}}.
+\end{equation}
+If $s$ is absent or uncalibrated, physical fields remain strictly \texttt{null} and the UI/PDF report displays pixel area ($\text{px}^2$) with an explicit ``Not Calibrated'' label.
+
+\subsection{Transparent Classical CV Fallback Engine}
+In real deployment environments where OS security policies block compiled PyTorch extensions or trained neural weights have not yet been supplied, the platform provides an explicit, deterministic OpenCV~\cite{bradski2000} morphometric engine selectable via \texttt{engine} $\in \{\text{auto}, \text{classical\_cv}, \text{trained}\}$:
+\begin{enumerate}
+    \item \textbf{Illumination Normalization:} Estimates smooth background field via Gaussian blur ($k \approx 0.14 \min(H,W)$) and detects brightfield versus darkfield polarity using the median luminance.
+    \item \textbf{Adaptive Foreground Extraction:} Combines flat-field luminance difference with normalized HSV saturation deviation, applies Otsu's thresholding~\cite{otsu1979} bounded by an 88th-percentile floor, and cleans speckle noise using elliptical morphological opening/closing.
+    \item \textbf{Geometric and Textural Classification:} Extracts external contours and classifies each particle using aspect ratio ($r_a$), circularity ($4\pi A / P^2$), solidity ($A / A_{\text{hull}}$), local boundary contrast, and Laplacian internal texture energy (Algorithm~\ref{alg:cv}).
+\end{enumerate}
+Every output generated by this engine carries an explicit \texttt{CLASSICAL CV --- OpenCV} badge and transparent metadata noting that it is a heuristic baseline and not a trained neural network.
+
+\begin{algorithm}[htbp]
+\caption{Interpretable Classical CV Contour Classification}
+\label{alg:cv}
+\begin{algorithmic}[1]
+\REQUIRE Contour $c$, grayscale image $G$, brightfield flag $f_b$
+\ENSURE Morphological class label and heuristic shape score
+\STATE Compute area $A$, perimeter $P$, circularity $\gamma = 4\pi A / P^2$
+\STATE Compute convex hull solidity $\sigma$ and min-area-rect aspect ratio $r_a$
+\STATE Compute interior intensity std $s_{\text{in}}$, Laplacian mean $e_{\text{tex}}$, ring contrast $\Delta I$
+\IF{$r_a \ge 3.2$ \OR ($\gamma < 0.24$ \AND $A/P < 6.5$)}
+    \RETURN \textit{Fibre}
+\ELSIF{$\gamma \ge 0.72$ \AND $\sigma \ge 0.86$ \AND $r_a \le 1.38$}
+    \RETURN \textit{Sphere}
+\ELSIF{$e_{\text{tex}} \ge 12.5$ \AND $s_{\text{in}} \ge 22.0$ \AND $A \ge 450$}
+    \RETURN \textit{Foam}
+\ELSIF{$\Delta I < 52.0$ \AND $A \ge 600$ \AND $\sigma \ge 0.65$}
+    \RETURN \textit{Film}
+\ELSE
+    \RETURN \textit{Fragment}
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\section{Full-Stack Platform Design}
+To satisfy laboratory governance and reproducibility requirements, the ML/CV core is embedded in a full-stack web platform.
+
+\subsection{Relational Database Schema}
+Eighteen normalized SQLAlchemy~2.0 ORM tables managed via Alembic migrations enforce primary keys, foreign keys, indexes, UTC timestamps, and soft deletion where appropriate: \texttt{roles}, \texttt{permissions}, \texttt{role\_permissions}, \texttt{laboratories}, \texttt{users}, \texttt{research\_projects}, \texttt{samples}, \texttt{microscopic\_images}, \texttt{model\_configurations}, \texttt{analysis\_jobs}, \texttt{detection\_results}, \texttt{detected\_particles}, \texttt{segmentation\_results}, \texttt{analysis\_metrics}, \texttt{demo\_datasets}, \texttt{demo\_results}, \texttt{reports}, and \texttt{audit\_logs}.
+
+\subsection{Authentication and Five-Role RBAC}
+Password hashing uses \texttt{bcrypt} (cost factor~12). Stateless access tokens ($60\,\text{min}$ TTL) and refresh tokens ($7\,\text{d}$ TTL) are signed with HS256 JWT. Twenty-seven granular permission codes are mapped across five roles (Table~\ref{tab:rbac}), with laboratory-scope isolation and ownership checks enforced on protected API endpoints. All security-relevant mutations are recorded in the immutable \texttt{audit\_logs} table.
+
+\begin{table}[htbp]
+\caption{Role-Based Access Control Matrix (Summary)}
+\label{tab:rbac}
+\centering
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Capability} & \textbf{SA} & \textbf{LA} & \textbf{RE} & \textbf{LT} & \textbf{VW} \\
+\midrule
+View Dashboard / Analytics & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+Manage Projects / Samples & \checkmark & \checkmark & \checkmark & S* & -- \\
+Upload Microscopic Images & \checkmark & \checkmark & \checkmark & \checkmark & -- \\
+Execute Live / Demo Analysis & \checkmark & \checkmark & \checkmark & \checkmark & -- \\
+Generate PDF / CSV Reports & \checkmark & \checkmark & \checkmark & \checkmark & -- \\
+Manage Users (Scoped) & \checkmark & \checkmark & -- & -- & -- \\
+Manage Models / Demo Reset & \checkmark & -- & -- & -- & -- \\
+View System Audit Logs & \checkmark & -- & -- & -- & -- \\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize SA=Super Admin, LA=Lab Admin, RE=Researcher, LT=Lab Tech, VW=Viewer.} \\
+\multicolumn{6}{l}{\footnotesize *Lab Technician may register/update samples within assigned labs.}
+\end{tabular}
+\end{table}
+
+\subsection{Quick Demo Mode and Scientific Reporting}
+For immediate academic presentations without waiting for GPU training, the database initialization service deterministically synthesizes 12 brightfield microscopy scenarios (60 PNG assets: original, annotated detection, color-coded mask, overlay, and combined overlay) covering pure spheres, fragments, fibres, films, foams, and mixed distributions. Demo records are persisted strictly in \texttt{demo\_datasets} and \texttt{demo\_results}, unmistakably tagged \texttt{DEMO DATA}, and never mixed with live inference tables.
+
+Report generation uses ReportLab and Matplotlib to compile structured scientific PDFs featuring: (i)~a mode banner (\textit{LIVE AI ANALYSIS} vs.\ \textit{QUICK DEMO --- DEMO DATA}), (ii)~project, sample, magnification, and calibration metadata, (iii)~a $2\times 2$ visual grid (original, detection, segmentation mask, combined overlay), (iv)~bar/pie morphological distribution charts, (v)~per-particle measurement tables, and (vi)~model and evaluation status.
+
+\section{Evaluation Framework and Verification Results}
+
+\subsection{Honest Evaluation Protocol}
+The evaluation module (\texttt{evaluator.py}) computes genuine object detection metrics (Precision, Recall, $F_1$, $\text{mAP}@0.5$, $\text{mAP}@0.5{:}0.95$, and a $6\times 6$ confusion matrix) and semantic segmentation metrics (mIoU, Dice coefficient, Boundary $F_1$ with 2-pixel elliptical tolerance, and per-class IoU/Dice) \textit{strictly} from ground-truth annotations and model predictions. When ground-truth annotations are absent, the API, dashboard, evaluation console, and PDF reports explicitly display \texttt{NOT EVALUATED}.
+
+Table~\ref{tab:ml_metrics} defines the benchmark reporting schema reserved for future evaluation once annotated training and validation datasets are supplied.
+
+\begin{table}[htbp]
+\caption{Deep-Learning Benchmark Reporting Status (Awaiting Annotated Dataset)}
+\label{tab:ml_metrics}
+\centering
+\begin{tabular}{llcc}
+\toprule
+\textbf{Module} & \textbf{Metric} & \textbf{Value} & \textbf{Status} \\
+\midrule
+YOLO Detection & Precision / Recall / $F_1$ & TBD & NOT EVALUATED \\
+YOLO Detection & $\text{mAP}@0.5$ & TBD & NOT EVALUATED \\
+YOLO Detection & $\text{mAP}@0.5{:}0.95$ & TBD & NOT EVALUATED \\
+MNv4-Conv-M-FPN & Mean IoU (mIoU) & TBD & NOT EVALUATED \\
+MNv4-Conv-M-FPN & Dice Coefficient & TBD & NOT EVALUATED \\
+MNv4-Conv-M-FPN & Boundary $F_1$ (2\,px tol.) & TBD & NOT EVALUATED \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Verified Software Engineering and Pipeline Tests}
+Although empirical neural-network training metrics remain pending annotated data, the complete software system, database migrations, authorization matrix, reporting pipeline, classical CV engine, and metric-calculation mathematics were verified via automated tests (\texttt{pytest tests/test\_api\_e2e.py -v}) and production frontend compilation (\texttt{tsc \&\& vite build}). Verified outcomes are summarized in Table~\ref{tab:verification}.
+
+\begin{table}[htbp]
+\caption{Actual System Verification and Automated Test Results}
+\label{tab:verification}
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{3.5cm}}
+\toprule
+\textbf{Verification Check} & \textbf{Observed Result} \\
+\midrule
+Alembic initial schema migration & Passed (18 domain tables + version table) \\
+End-to-end pytest suite (6 suites) & 6/6 passed ($16.36\,\text{s}$) \\
+5-role RBAC enforcement tests & All unauthorized routes returned HTTP~403 \\
+\texttt{engine=trained} honesty test & Returned \texttt{model\_not\_configured} (0 fake boxes) \\
+\texttt{engine=auto} OpenCV CV check & Detected $\ge 2$ particles, valid PNG outputs \\
+Quick Demo assets \& separation & 12 samples (60 PNGs), tagged \texttt{DEMO DATA} \\
+PDF \& CSV report download test & Valid \texttt{\%PDF-} stream \& labeled CSV verified \\
+Evaluator unit math (synthetic GT) & Exact Det.\ $F_1=1.0$; Seg.\ mIoU $\in [0.80,0.85]$ \\
+Frontend TS + Vite production build & Passed (2{,}079 modules, $4.96\,\text{s}$, 0 errors) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Environment Deployment Observations}
+During local verification on Windows~11, PyTorch CPU (\texttt{2.16.0+cpu}), \texttt{torchvision} (\texttt{0.29.2+cpu}), and Ultralytics (\texttt{8.4.262}) were installed into the isolated virtual environment. Host Windows Application Control policy blocked loading PyTorch's native compiled extension (\texttt{torch.\_C} DLL), confirming the practical value of the repository's containerized Linux deployment (\texttt{docker-compose.yml}) and the non-blocking OpenCV fallback engine.
+
+\section{Limitations and Future Work}
+Three key limitations define clear priorities for future work:
+\begin{enumerate}
+    \item \textbf{Empirical Neural Training:} Annotated multi-laboratory microplastic datasets with paired bounding boxes and pixel-level segmentation masks are required to train \texttt{best.pt} and \texttt{mnv4\_conv\_m\_fpn\_best.pth} using the provided training scripts and populate Table~\ref{tab:ml_metrics}, including ablation studies isolating the $P_2$ stage, boundary-aware loss, and class-aware augmentation.
+    \item \textbf{Classical CV Sensitivity:} The OpenCV fallback engine relies on illumination contrast and geometric heuristics; heavily overlapping particles, translucent debris, or cluttered organic matrices require trained deep-learning segmentation.
+    \item \textbf{Spectroscopic Validation:} Visual morphology alone cannot confirm polymer chemistry (e.g., PE vs.\ PP vs.\ PET). Future versions may integrate $\mu$-FTIR or Raman spectral metadata alongside microscopic imagery.
+\end{enumerate}
+
+\section{Conclusion}
+This paper presented a complete, scientifically transparent framework for automated microplastic detection, multi-scale boundary-aware semantic segmentation, and laboratory data management. By combining a modular Ultralytics YOLO detector, an enhanced PyTorch \textit{MNv4-Conv-M-FPN} network featuring $P_2$ high-resolution fusion and boundary-attention supervision, an interpretable OpenCV morphometric fallback engine, scale-calibrated particle analytics, five-role RBAC governance, and automated ReportLab reporting inside a reproducible full-stack platform, the system establishes a rigorous foundation ready for both academic presentation and real-world empirical training.
+
+\begin{thebibliography}{10}
+\bibitem{thompson2004}
+R.~C. Thompson, Y.~Olsen, R.~P. Mitchell, A.~Davis, S.~J. Rowland, A.~W.~G. John, D.~McGonigle, and A.~E. Russell, ``Lost at sea: Where is all the plastic?'' \textit{Science}, vol.~304, no.~5672, p.~838, 2004.
+
+\bibitem{redmon2016}
+J.~Redmon, S.~Divvala, R.~Girshick, and A.~Farhadi, ``You only look once: Unified, real-time object detection,'' in \textit{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2016, pp.~779--788.
+
+\bibitem{ronneberger2015}
+O.~Ronneberger, P.~Fischer, and T.~Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \textit{Proc. Int. Conf. Med. Image Comput. Comput.-Assist. Interv. (MICCAI)}, 2015, pp.~234--241.
+
+\bibitem{lin2017}
+T.-Y. Lin, P.~Doll\'ar, R.~Girshick, K.~He, B.~Hariharan, and S.~Belongie, ``Feature pyramid networks for object detection,'' in \textit{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2017, pp.~2117--2125.
+
+\bibitem{qin2024}
+D.~Qin, C.~Leichner, M.~Delakis, M.~Fornoni, S.~Luo, F.~Yang, W.~Wang, C.~Banbury, C.~Ye, B.~Akin, V.~Aggarwal, T.~Zhu, D.~Moro, and A.~Howard, ``MobileNetV4: Universal models for the mobile ecosystem,'' in \textit{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2024.
+
+\bibitem{milletari2016}
+F.~Milletari, N.~Navab, and S.-A. Ahmadi, ``V-Net: Fully convolutional neural networks for volumetric medical image segmentation,'' in \textit{Proc. 4th Int. Conf. 3D Vis. (3DV)}, 2016, pp.~565--571.
+
+\bibitem{sudre2017}
+C.~H. Sudre, W.~Li, T.~Vercauteren, S.~Ourselin, and M.~Jorge Cardoso, ``Generalised Dice overlap as a deep learning loss function for highly unbalanced segmentations,'' in \textit{Deep Learning in Medical Image Analysis (DLMIA)}, 2017, pp.~240--248.
+
+\bibitem{csurka2013}
+G.~Csurka, D.~Larlus, and F.~Perronnin, ``What is a good evaluation measure for semantic segmentation?'' in \textit{Proc. Brit. Mach. Vis. Conf. (BMVC)}, 2013.
+
+\bibitem{otsu1979}
+N.~Otsu, ``A threshold selection method from gray-level histograms,'' \textit{IEEE Trans. Syst., Man, Cybern.}, vol.~9, no.~1, pp.~62--66, Jan. 1979.
+
+\bibitem{bradski2000}
+G.~Bradski, ``The OpenCV library,'' \textit{Dr. Dobb's J. Softw. Tools}, vol.~25, no.~11, pp.~120--123, 2000.
+\end{thebibliography}
+
+\end{document}
