@@ -548,8 +548,8 @@ def build_15_page_pdf():
     s_abs = ParagraphStyle("Abs", fontName="Times-Roman", fontSize=8.8, leading=11.0, alignment=TA_JUSTIFY, spaceAfter=6)
     s_h1 = ParagraphStyle("H1", fontName="Times-Roman", fontSize=9.8, leading=13.0, alignment=TA_CENTER, spaceBefore=12, spaceAfter=4.8, keepWithNext=True)
     s_h2 = ParagraphStyle("H2", fontName="Times-Italic", fontSize=9.5, leading=12.0, alignment=TA_LEFT, spaceBefore=8.5, spaceAfter=3.2, keepWithNext=True)
-    s_body = ParagraphStyle("B", fontName="Times-Roman", fontSize=9.4, leading=12.6, alignment=TA_JUSTIFY, firstLineIndent=12, spaceAfter=4.2)
-    s_body0 = ParagraphStyle("B0", fontName="Times-Roman", fontSize=9.4, leading=12.6, alignment=TA_JUSTIFY, spaceAfter=4.2)
+    s_body = ParagraphStyle("B", fontName="Times-Roman", fontSize=9.4, leading=13.0, alignment=TA_JUSTIFY, firstLineIndent=12, spaceAfter=4.5)
+    s_body0 = ParagraphStyle("B0", fontName="Times-Roman", fontSize=9.4, leading=13.0, alignment=TA_JUSTIFY, spaceAfter=4.5)
     s_bul = ParagraphStyle("Bul", fontName="Times-Roman", fontSize=9.1, leading=12.1, alignment=TA_JUSTIFY, leftIndent=12, firstLineIndent=-8, spaceAfter=3.2)
     s_cap = ParagraphStyle("Cap", fontName="Times-Roman", fontSize=7.9, leading=9.8, alignment=TA_CENTER, spaceBefore=3.5, spaceAfter=8.5)
     s_tcap = ParagraphStyle("TC", fontName="Times-Roman", fontSize=7.9, leading=9.6, alignment=TA_CENTER, spaceBefore=8.5, spaceAfter=3.5, keepWithNext=True)
@@ -879,7 +879,7 @@ def build_15_page_pdf():
     # SECTION IV: PROPOSED ML FRAMEWORK
     # =======================================================================
     story.append(Paragraph("IV. PROPOSED DETECTION AND SEGMENTATION FRAMEWORK", s_h1))
-    story.append(fig_block(fig1, "Fig. 1. End-to-end Microplastic Analysis Framework architecture integrating React/TypeScript UI, FastAPI gateway, RBAC, async job runner, dual ML/CV inference adapters, SQLAlchemy persistence, and ReportLab scientific reporting.", 1.50))
+    story.append(fig_block(fig1, "Fig. 1. End-to-end Microplastic Analysis Framework architecture integrating React/TypeScript UI, FastAPI gateway, RBAC, async job runner, dual ML/CV inference adapters, SQLAlchemy persistence, and ReportLab scientific reporting.", 1.75))
 
     story.append(Paragraph("A. YOLO Object Detection Adapter", s_h2))
     story.append(Paragraph(
@@ -909,7 +909,7 @@ def build_15_page_pdf():
         "C2–C5 (Fig. 2, Table III).",
         s_body0,
     ))
-    story.append(fig_block(fig2, "Fig. 2. Enhanced MNv4-Conv-M-FPN semantic segmentation network highlighting high-resolution stride-4 P2 multi-scale fusion and boundary-aware auxiliary edge supervision.", 1.46))
+    story.append(fig_block(fig2, "Fig. 2. Enhanced MNv4-Conv-M-FPN semantic segmentation network highlighting high-resolution stride-4 P2 multi-scale fusion and boundary-aware auxiliary edge supervision.", 1.72))
 
     story.append(tbl_block(
         "TABLE III<br/>LAYER-BY-LAYER SPECIFICATION OF MNv4-Conv-M-FPN ENCODER &amp; DECODER",
@@ -1172,7 +1172,7 @@ def build_15_page_pdf():
         "(revision <i>9648d61a66c3_initial_schema.py</i>), illustrated conceptually in Fig. 8.",
         s_body0,
     ))
-    story.append(fig_block(fig8, "Fig. 8. Simplified entity-relationship overview across the 18 normalized relational ORM tables enforcing laboratory scoping, soft deletion, and strict separation between live inference tables and Quick Demo records.", 1.68))
+    story.append(fig_block(fig8, "Fig. 8. Simplified entity-relationship overview across the 18 normalized relational ORM tables enforcing laboratory scoping, soft deletion, and strict separation between live inference tables and Quick Demo records.", 1.98))
 
     story.append(tbl_block(
         "TABLE VII<br/>RELATIONAL DATABASE SCHEMA DICTIONARY (18 DOMAIN TABLES)",
@@ -1350,9 +1350,9 @@ def build_15_page_pdf():
         "label, and unmistakable top <i>DEMO DATA</i> banner.",
         s_body0,
     ))
-    story.append(fig_block(fig5, "Fig. 5. Four-panel Quick Demo comparison view (DEMO-MIX-007, DEMO DATA): (a) original brightfield image, (b) precomputed bounding boxes, (c) color-coded 6-class semantic mask, and (d) combined overlay.", 2.48))
-    story.append(fig_block(fig6, "Fig. 6. Representative Quick Demo morphological gallery Part I: Spheres, Fragments, Fibres, Films, Foams, and Mixed Harbour distributions (all synthetic DEMO DATA).", 1.92))
-    story.append(fig_block(fig6b, "Fig. 13. Quick Demo morphological gallery Part II: Urban Runoff, High-Mag Fibres, Weathered Sand Debris, Calibrated Microbeads, Agricultural Soil Films/Fibres, and Balanced 5-Class scenarios (DEMO DATA).", 1.92))
+    story.append(fig_block(fig5, "Fig. 5. Four-panel Quick Demo comparison view (DEMO-MIX-007, DEMO DATA): (a) original brightfield image, (b) precomputed bounding boxes, (c) color-coded 6-class semantic mask, and (d) combined overlay.", 2.75))
+    story.append(fig_block(fig6, "Fig. 6. Representative Quick Demo morphological gallery Part I: Spheres, Fragments, Fibres, Films, Foams, and Mixed Harbour distributions (all synthetic DEMO DATA).", 2.08))
+    story.append(fig_block(fig6b, "Fig. 13. Quick Demo morphological gallery Part II: Urban Runoff, High-Mag Fibres, Weathered Sand Debris, Calibrated Microbeads, Agricultural Soil Films/Fibres, and Balanced 5-Class scenarios (DEMO DATA).", 2.08))
 
     story.append(Paragraph("B. Automated ReportLab PDF and CSV Export Engine", s_h2))
     story.append(Paragraph(
@@ -1567,6 +1567,89 @@ def build_15_page_pdf():
         "Configurations</b>), the backend health probe <i>GET /api/analysis/models/status</i> automatically flips "
         "<i>live_ready</i> to <i>true</i> with zero frontend code changes. Subsequent runs with ground-truth annotations "
         "populate the genuine evaluation metrics specified in Table X.",
+        s_body0,
+    ))
+
+    story.append(Paragraph("APPENDIX D<br/>FRONTEND MODULE &amp; PERMISSION ARCHITECTURE", s_h1))
+    story.append(Paragraph(
+        "Table XIV documents all 14 role-filtered sidebar routes inside the React 18 / TypeScript web application alongside "
+        "their guarding RBAC permission code and primary backend REST endpoint prefix.",
+        s_body0,
+    ))
+    story.append(tbl_block(
+        "TABLE XIV<br/>COMPLETE 14-MODULE FRONTEND NAVIGATION &amp; API MAPPING",
+        [
+            ("Route", "Sidebar Module", "Permission", "Primary API"),
+            ("/", "Dashboard", "analytics:read", "/api/analytics/dashboard"),
+            ("/projects", "Research Projects", "projects:read", "/api/projects"),
+            ("/samples", "Laboratory Samples", "samples:read", "/api/samples"),
+            ("/upload", "Image Upload", "images:upload", "/api/images/upload"),
+            ("/detection", "Object Detection", "analysis:read", "/api/analysis/detect"),
+            ("/segmentation", "Semantic Seg.", "analysis:read", "/api/analysis/segment"),
+            ("/combined", "Combined Analysis", "analysis:read", "/api/analysis/combined"),
+            ("/history", "Analysis History", "analysis:read", "/api/analysis/history"),
+            ("/evaluation", "Model Evaluation", "models:read", "/api/evaluation"),
+            ("/analytics", "Analytics", "analytics:read", "/api/analytics/*"),
+            ("/reports", "Reports", "reports:read", "/api/reports/*"),
+            ("/users", "User Management", "users:read", "/api/users, /laboratories"),
+            ("/settings", "Settings", "models:read", "/api/models, /demo/*"),
+            ("/audit-logs", "Audit Logs", "audit:read", "/api/audit-logs"),
+        ],
+        [0.72 * inch, 0.94 * inch, 0.78 * inch, 1.06 * inch],
+        header_center=True,
+    ))
+
+    story.append(Paragraph("APPENDIX E<br/>CODEBASE MODULE INVENTORY", s_h1))
+    story.append(tbl_block(
+        "TABLE XV<br/>KEY REPOSITORY MODULES AND ENGINEERING RESPONSIBILITIES",
+        [
+            ("Path / Module", "Responsibility"),
+            ("backend/app/core/", "Pydantic settings, bcrypt/JWT security, constants, RBAC deps"),
+            ("backend/app/models/", "18 normalized SQLAlchemy 2.0 ORM tables + mixins"),
+            ("backend/alembic/", "Reversible schema migration environment &amp; initial rev."),
+            ("backend/app/ml/detection/", "Ultralytics YOLO adapter + 5-class training script"),
+            ("backend/app/ml/segmentation/", "PyTorch MNv4-Conv-M-FPN, loss, augmentation, trainer"),
+            ("backend/app/ml/combined/", "Box–mask association &amp; calibrated morphometrics"),
+            ("backend/app/ml/evaluation/", "GT-only Precision/Recall/F1/mAP/mIoU/Dice/BF1"),
+            ("backend/app/ml/classical_cv.py", "Deterministic OpenCV morphometric fallback engine"),
+            ("backend/app/workers/", "Celery + Redis + ThreadPoolExecutor job runner"),
+            ("backend/app/services/demo_service.py", "12-sample synthetic microscopy Quick Demo generator"),
+            ("backend/app/reports/", "ReportLab scientific PDF + Matplotlib + CSV exporter"),
+            ("frontend/src/pages/", "14 dashboard/analysis modules + auth &amp; profile views"),
+            ("tests/test_api_e2e.py", "End-to-end API, RBAC, honesty, demo &amp; PDF tests"),
+        ],
+        [1.56 * inch, 1.94 * inch],
+        header_center=True,
+    ))
+
+    story.append(Paragraph("APPENDIX F<br/>SAMPLE REST API CONTRACT PAYLOADS", s_h1))
+    story.append(Paragraph(
+        "Representative JSON request and response contracts illustrating honest model-readiness reporting and engine selection:",
+        s_body0,
+    ))
+    story.append(algo_box(
+        "<b>POST /api/analysis/combined</b> (Request)<br/>"
+        "<font face='Courier' size='6.4'>{\n"
+        "&nbsp;&nbsp;\"image_id\": 12,<br/>"
+        "&nbsp;&nbsp;\"conf_threshold\": 0.25,<br/>"
+        "&nbsp;&nbsp;\"iou_threshold\": 0.45,<br/>"
+        "&nbsp;&nbsp;\"engine\": \"auto\"  // \"auto\" | \"classical_cv\" | \"trained\"<br/>"
+        "}</font><br/><br/>"
+        "<b>GET /api/analysis/models/status</b> (Response — No Weights)<br/>"
+        "<font face='Courier' size='6.4'>{<br/>"
+        "&nbsp;&nbsp;\"detection\": {\"status\": \"MODEL NOT CONFIGURED\", \"weights_found\": false},<br/>"
+        "&nbsp;&nbsp;\"segmentation\": {\"status\": \"MODEL NOT CONFIGURED\", \"weights_found\": false},<br/>"
+        "&nbsp;&nbsp;\"classical_cv\": {\"status\": \"READY\", \"available\": true},<br/>"
+        "&nbsp;&nbsp;\"live_ready\": false<br/>"
+        "}</font>"
+    ))
+
+    story.append(Paragraph("DATA AND ETHICS STATEMENT", s_h1))
+    story.append(Paragraph(
+        "All synthetic microscopic imagery and precomputed detections shown in Figs. 5, 6, 7, 12, and 13 are deterministically "
+        "generated software demonstration artifacts explicitly marked <i>DEMO DATA</i>; they do not represent empirical field "
+        "observations. No neural-network accuracy percentages, confusion matrices, or ablation gains are fabricated or claimed "
+        "prior to evaluation against annotated ground-truth microplastic datasets.",
         s_body0,
     ))
 
