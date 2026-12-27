@@ -58,7 +58,7 @@ MARGIN_BOT = 0.68 * inch
 GUTTER = 0.25 * inch
 CONTENT_W = PAGE_W - 2 * MARGIN_LR   # 7.25 in
 COL_W = (CONTENT_W - GUTTER) / 2.0   # 3.50 in
-TITLE_H = 1.12 * inch                # Compact title-only block (NO author/affiliation/link)
+TITLE_H = 1.48 * inch                # Clean full-width 3-line title ONLY (NO author/affiliation/link)
 
 
 # ---------------------------------------------------------------------------
@@ -544,8 +544,8 @@ def build_15_page_pdf():
     ])
 
     # Typography tuned cleanly for a readable, balanced 15-page IEEE two-column manuscript
-    s_title = ParagraphStyle("T", fontName="Times-Roman", fontSize=19.5, leading=24.0, alignment=TA_CENTER, spaceAfter=6)
-    s_abs = ParagraphStyle("Abs", fontName="Times-Roman", fontSize=8.8, leading=11.0, alignment=TA_JUSTIFY, spaceAfter=6)
+    s_title = ParagraphStyle("T", fontName="Times-Roman", fontSize=18.5, leading=23.0, alignment=TA_CENTER, spaceAfter=8)
+    s_abs = ParagraphStyle("Abs", fontName="Times-Roman", fontSize=9.0, leading=11.5, alignment=TA_JUSTIFY, spaceAfter=6)
     s_h1 = ParagraphStyle("H1", fontName="Times-Roman", fontSize=9.8, leading=13.0, alignment=TA_CENTER, spaceBefore=12, spaceAfter=4.8, keepWithNext=True)
     s_h2 = ParagraphStyle("H2", fontName="Times-Italic", fontSize=9.5, leading=12.0, alignment=TA_LEFT, spaceBefore=8.5, spaceAfter=3.2, keepWithNext=True)
     s_body = ParagraphStyle("B", fontName="Times-Roman", fontSize=9.4, leading=13.0, alignment=TA_JUSTIFY, firstLineIndent=12, spaceAfter=4.5)
@@ -588,15 +588,15 @@ def build_15_page_pdf():
     # =======================================================================
     # PAGE 1: TITLE ONLY (AUTHOR/AFFILIATION/REPO BLOCK REMOVED AS REQUESTED)
     # =======================================================================
-    story.append(Spacer(1, 0.08 * inch))
+    story.append(Spacer(1, 0.14 * inch))
     story.append(Paragraph(
         "Enhanced Object Detection and Multi-Scale Boundary-Aware Semantic Segmentation Framework "
         "for Automated Microplastic Analysis in Microscopic Images",
         s_title,
     ))
     rule = Table([[""]], colWidths=[CONTENT_W])
-    rule.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.7, colors.HexColor("#94A3B8"))]))
-    story.append(Spacer(1, 6))
+    rule.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.HexColor("#94A3B8"))]))
+    story.append(Spacer(1, 10))
     story.append(rule)
     story.append(FrameBreak())
     story.append(NextPageTemplate("LaterPages"))
@@ -1642,6 +1642,25 @@ def build_15_page_pdf():
         "&nbsp;&nbsp;\"classical_cv\": {\"status\": \"READY\", \"available\": true},<br/>"
         "&nbsp;&nbsp;\"live_ready\": false<br/>"
         "}</font>"
+    ))
+
+    story.append(Paragraph("APPENDIX G<br/>LIVE DEPLOYMENT &amp; REPRODUCIBILITY CHECKLIST", s_h1))
+    story.append(tbl_block(
+        "TABLE XVI<br/>STEP-BY-STEP REPRODUCIBILITY &amp; VALIDATION CHECKLIST",
+        [
+            ("Step", "Action Required", "Verification Signal"),
+            ("1", "Copy .env.example to .env &amp; set DB URL", "PostgreSQL/SQLite URI valid"),
+            ("2", "Run alembic upgrade head", "18 tables + alembic_version"),
+            ("3", "Verify /api/health &amp; Swagger /docs", "HTTP 200 status ok"),
+            ("4", "Login via 5 seeded RBAC accounts", "Scoped perms + HTTP 403 tests"),
+            ("5", "Test Quick Demo (12 samples)", "DEMO DATA badges + PDF/CSV"),
+            ("6", "Upload real JPG/PNG/TIFF captures", "Native W×H + calibration flag"),
+            ("7", "Run Auto/OpenCV CV live analysis", "Real masks/boxes persisted"),
+            ("8", "Train &amp; mount .pt / .pth weights", "models/status live_ready=true"),
+            ("9", "Run GT evaluation &amp; ablations", "Populate Table X &amp; VI metrics"),
+        ],
+        [0.34 * inch, 1.72 * inch, 1.44 * inch],
+        center_cols=(0,), header_center=True,
     ))
 
     story.append(Paragraph("DATA AND ETHICS STATEMENT", s_h1))
