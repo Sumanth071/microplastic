@@ -10,6 +10,7 @@ import uuid
 
 from app.core.config import settings
 from app.database.session import SessionLocal
+from app.ml.classical_cv import run_classical_cv_analysis
 from app.ml.combined.analyzer import associate_detections_with_mask, render_combined_overlay
 from app.ml.detection.yolo_detector import YOLOMicroplasticDetector
 from app.ml.evaluation.evaluator import evaluate_detection
@@ -45,7 +46,7 @@ def _append_log(job: AnalysisJob, message: str) -> None:
     job.processing_logs = f"{job.processing_logs}\n{line}".strip() if job.processing_logs else line
 
 
-def run_analysis_job_sync(job_id: int) -> None:
+def run_analysis_job_sync(job_id: int, engine: str = "auto") -> None:
     db = SessionLocal()
     try:
         job = db.query(AnalysisJob).filter(AnalysisJob.id == job_id).first()
@@ -95,9 +96,14 @@ def run_analysis_job_sync(job_id: int) -> None:
         seg_output = None
         total_ms = 0.0
         uid = uuid.uuid4().hex[:8]
+        annotated_out = settings.storage_path / "processed" / f"{image.image_code}_{uid}_det.png"
+        mask_out = settings.storage_path / "masks" / f"{image.image_code}_{uid}_mask.png"
+        overlay_out = settings.storage_path / "processed" / f"{image.image_code}_{uid}_overlay.png"
+
+        use_classical_only = engine == "classical_cv"
 
         # Stage 1: Detection
-        if job.analysis_type in ("detection", "combined"):
+        if job.analysis_type in ("detection", "combined") and not use_classical_only:
             job.progress_percent = 30
             job.current_step = "Running YOLO object detection inference"
             _append_log(job, f"Checking YOLO weights at: {det_weights}")
@@ -108,7 +114,6 @@ def run_analysis_job_sync(job_id: int) -> None:
                 model_name=det_cfg.name if det_cfg else "YOLO Microplastic Detector",
                 model_version=det_cfg.version if det_cfg else "1.0.0",
             )
-            annotated_out = settings.storage_path / "processed" / f"{image.image_code}_{uid}_det.png"
             det_output = detector.predict(
                 image_path=image.file_path,
                 output_annotated_path=str(annotated_out),
@@ -120,7 +125,7 @@ def run_analysis_job_sync(job_id: int) -> None:
             _append_log(job, f"YOLO status: {det_output.status} ({det_output.message or f'{det_output.total_particles} particles'})")
 
         # Stage 2: Segmentation
-        if job.analysis_type in ("segmentation", "combined"):
+        if job.analysis_type in ("segmentation", "combined") and not use_classical_only:
             job.progress_percent = 65
             job.current_step = "Running MNv4-Conv-M-FPN semantic segmentation"
             _append_log(job, f"Checking MNv4-Conv-M-FPN weights at: {seg_weights}")
@@ -132,8 +137,6 @@ def run_analysis_job_sync(job_id: int) -> None:
                 model_version=seg_cfg.version if seg_cfg else "1.0.0",
                 input_size=seg_cfg.input_size if seg_cfg else 512,
             )
-            mask_out = settings.storage_path / "masks" / f"{image.image_code}_{uid}_mask.png"
-            overlay_out = settings.storage_path / "processed" / f"{image.image_code}_{uid}_overlay.png"
             seg_output = segmenter.predict(
                 image_path=image.file_path,
                 output_mask_path=str(mask_out),
@@ -142,6 +145,42 @@ def run_analysis_job_sync(job_id: int) -> None:
             )
             total_ms += seg_output.processing_time_ms
             _append_log(job, f"Segmentation status: {seg_output.status} ({seg_output.message or f'{seg_output.total_foreground_pixels} fg px'})")
+
+        # Real OpenCV Classical CV fallback (explicitly labeled CLASSICAL_CV — never faked as YOLO/MNv4)
+        needs_cv_fallback = use_classical_only or (
+            engine == "auto"
+            and (
+                (det_output is not None and det_output.status == "model_not_configured")
+                or (seg_output is not None and seg_output.status == "model_not_configured")
+            )
+        )
+        if needs_cv_fallback:
+            job.progress_percent = 70
+            job.current_step = "Running Classical CV (OpenCV Morphometrics) engine"
+            _append_log(
+                job,
+                "Invoking explicit Classical CV (OpenCV) pipeline on uploaded image "
+                "(trained YOLO/MNv4-FPN weights unavailable or Classical CV selected).",
+            )
+            db.commit()
+            cv_det, cv_seg = run_classical_cv_analysis(
+                image_path=image.file_path,
+                output_annotated_path=str(annotated_out) if job.analysis_type in ("detection", "combined") else None,
+                output_mask_path=str(mask_out) if job.analysis_type in ("segmentation", "combined") else None,
+                output_overlay_path=str(overlay_out) if job.analysis_type in ("segmentation", "combined") else None,
+                conf_threshold=conf,
+                iou_threshold=iou,
+                scale_um_per_px=image.scale_um_per_px,
+            )
+            if job.analysis_type in ("detection", "combined") and (use_classical_only or det_output is None or det_output.status == "model_not_configured"):
+                det_output = cv_det
+            if job.analysis_type in ("segmentation", "combined") and (use_classical_only or seg_output is None or seg_output.status == "model_not_configured"):
+                seg_output = cv_seg
+            total_ms = cv_det.processing_time_ms
+            _append_log(
+                job,
+                f"Classical CV completed: {cv_det.total_particles} candidate particles, {cv_seg.total_foreground_pixels} fg px in {total_ms:.1f} ms.",
+            )
 
         # Determine overall outcome honestly (never silently switch to demo mode!)
         statuses = [o.status for o in (det_output, seg_output) if o is not None]
@@ -179,6 +218,7 @@ def run_analysis_job_sync(job_id: int) -> None:
                 avg_confidence=det_output.avg_confidence,
                 processing_time_ms=det_output.processing_time_ms,
                 is_demo=False,
+                notes=det_output.message,
             )
             db.add(det_res)
             db.flush()
@@ -244,6 +284,7 @@ def run_analysis_job_sync(job_id: int) -> None:
                     foreground_ratio=seg_output.foreground_ratio,
                     processing_time_ms=seg_output.processing_time_ms,
                     is_demo=False,
+                    notes=seg_output.message,
                 )
             )
             db.add(
@@ -291,16 +332,16 @@ if celery_app is not None:
         run_analysis_job_sync(job_id)
 
 
-def dispatch_analysis_job(job_id: int, run_inline: bool = False) -> Optional[str]:
+def dispatch_analysis_job(job_id: int, run_inline: bool = False, engine: str = "auto") -> Optional[str]:
     """Dispatch job via Celery+Redis if enabled, else background ThreadPool."""
     if run_inline:
-        run_analysis_job_sync(job_id)
+        run_analysis_job_sync(job_id, engine=engine)
         return "inline"
-    if settings.USE_CELERY and celery_app is not None:
+    if settings.USE_CELERY and celery_app is not None and engine == "auto":
         try:
             task = celery_run_analysis_job.delay(job_id)
             return task.id
         except Exception:
             pass
-    _executor.submit(run_analysis_job_sync, job_id)
+    _executor.submit(run_analysis_job_sync, job_id, engine)
     return "local-threadpool"

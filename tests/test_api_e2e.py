@@ -108,9 +108,15 @@ def test_full_crud_projects_samples_images_and_live_mode_honesty(client: TestCli
     assert s_res.status_code == 201
     samp_id = s_res.json()["id"]
 
-    # Upload a real PNG microscopic image
+    # Upload a real PNG microscopic image containing a bead, a fragment, and a thin fibre
     buf = io.BytesIO()
-    Image.new("RGB", (320, 240), color=(225, 228, 232)).save(buf, format="PNG")
+    arr = np.full((320, 420, 3), 232, dtype=np.uint8)
+    import cv2
+    cv2.circle(arr, (95, 110), 26, (180, 60, 60), -1)                 # Sphere candidate
+    cv2.line(arr, (200, 70), (355, 115), (40, 120, 160), 6)           # Fibre candidate
+    poly = np.array([[150, 200], [230, 190], [260, 260], [180, 285]], dtype=np.int32)
+    cv2.fillPoly(arr, [poly], (60, 70, 140))                          # Fragment candidate
+    Image.fromarray(arr).save(buf, format="PNG")
     buf.seek(0)
     up_res = client.post(
         "/api/images/upload",
@@ -126,27 +132,43 @@ def test_full_crud_projects_samples_images_and_live_mode_honesty(client: TestCli
     assert img_file.status_code == 200
     assert img_file.content.startswith(b"\x89PNG")
 
-    # LIVE MODE HONESTY: without trained weights, MUST return model_not_configured (never fake detections!)
+    # LIVE TRAINED MODE HONESTY: engine='trained' without trained weights MUST return model_not_configured!
     det_res = client.post(
         "/api/analysis/detect",
         headers=admin_h,
-        json={"image_id": img_id, "conf_threshold": 0.25, "iou_threshold": 0.45, "run_inline": True},
+        json={"image_id": img_id, "conf_threshold": 0.25, "iou_threshold": 0.45, "engine": "trained", "run_inline": True},
     )
     assert det_res.status_code == 202
     assert det_res.json()["status"] == "model_not_configured"
     assert det_res.json()["total_particles"] == 0
     assert "MODEL NOT CONFIGURED" in (det_res.json()["error_message"] or "")
 
-    # Same for segmentation
     seg_res = client.post(
         "/api/analysis/segment",
         headers=admin_h,
-        json={"image_id": img_id, "run_inline": True},
+        json={"image_id": img_id, "engine": "trained", "run_inline": True},
     )
     assert seg_res.status_code == 202
     assert seg_res.json()["status"] == "model_not_configured"
 
+    # CLASSICAL CV ENGINE (Auto / OpenCV): genuinely processes the real uploaded image!
+    comb_res = client.post(
+        "/api/analysis/combined",
+        headers=admin_h,
+        json={"image_id": img_id, "conf_threshold": 0.25, "iou_threshold": 0.45, "engine": "auto", "run_inline": True},
+    )
+    assert comb_res.status_code == 202
+    comb = comb_res.json()
+    assert comb["status"] == "completed"
+    assert comb["total_particles"] >= 2
+    assert comb["detection"]["weights_path"] == "builtin:opencv-morphometrics"
+    assert comb["segmentation"]["total_foreground_pixels"] > 0
+    assert client.get(f"/api/analysis/{comb['id']}/file/detection").content.startswith(b"\x89PNG")
+    assert client.get(f"/api/analysis/{comb['id']}/file/mask").content.startswith(b"\x89PNG")
+    assert client.get(f"/api/analysis/{comb['id']}/file/combined").content.startswith(b"\x89PNG")
+
     # Cleanup
+    assert client.delete(f"/api/analysis/{comb['id']}", headers=admin_h).status_code == 200
     assert client.delete(f"/api/images/{img_id}", headers=admin_h).status_code == 200
     assert client.delete(f"/api/samples/{samp_id}", headers=admin_h).status_code == 200
     assert client.delete(f"/api/projects/{proj_id}", headers=admin_h).status_code == 200

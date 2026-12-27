@@ -181,7 +181,7 @@ def _enqueue(
     db.commit()
     db.refresh(job)
 
-    task_id = dispatch_analysis_job(job.id, run_inline=payload.run_inline)
+    task_id = dispatch_analysis_job(job.id, run_inline=payload.run_inline, engine=payload.engine)
     job.celery_task_id = task_id
     db.commit()
     db.refresh(job)
@@ -193,7 +193,7 @@ def _enqueue(
         job.id,
         current_user,
         ip_address=get_client_ip(request),
-        details={"job_code": job.job_code, "image_code": img.image_code},
+        details={"job_code": job.job_code, "image_code": img.image_code, "engine": payload.engine},
     )
     return _serialize_job(job, include_details=True)
 
@@ -231,7 +231,14 @@ def check_models_status(
             "model_name": seg_cfg.name if seg_cfg else "MNv4-Conv-M-FPN Boundary-Aware Segmenter",
             "version": seg_cfg.version if seg_cfg else "1.0.0",
         },
+        "classical_cv": {
+            "available": True,
+            "status": "READY",
+            "name": "OpenCV Classical CV Morphometric Engine",
+            "description": "Real pixel-level illumination correction, adaptive thresholding, contour segmentation, and geometric shape classification (Sphere, Fragment, Fibre, Film, Foam). Not a trained neural network.",
+        },
         "live_ready": det_avail["configured"] and seg_avail["configured"],
+        "analysis_available": True,
     }
 
 

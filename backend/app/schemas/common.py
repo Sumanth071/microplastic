@@ -203,6 +203,7 @@ class RunAnalysisRequest(BaseModel):
     iou_threshold: Optional[float] = Field(default=0.45, ge=0.05, le=0.95)
     detection_model_id: Optional[int] = None
     segmentation_model_id: Optional[int] = None
+    engine: str = Field(default="auto", pattern="^(auto|trained|classical_cv)$")
     run_inline: bool = False
 
 

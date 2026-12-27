@@ -61,6 +61,25 @@ def create_overlay(
     return overlay
 
 
+_CACHED_TORCH_STATUS: Dict[str, Any] = {"checked": False, "installed": False, "error": None}
+
+
+def _check_torch_once() -> tuple[bool, Optional[str]]:
+    if not _CACHED_TORCH_STATUS["checked"]:
+        _CACHED_TORCH_STATUS["checked"] = True
+        try:
+            import torch  # noqa: F401
+            _CACHED_TORCH_STATUS["installed"] = True
+            _CACHED_TORCH_STATUS["error"] = None
+        except ModuleNotFoundError:
+            _CACHED_TORCH_STATUS["installed"] = False
+            _CACHED_TORCH_STATUS["error"] = "PyTorch is not installed in the backend environment."
+        except Exception as exc:
+            _CACHED_TORCH_STATUS["installed"] = False
+            _CACHED_TORCH_STATUS["error"] = f"PyTorch could not be loaded ({exc})."
+    return _CACHED_TORCH_STATUS["installed"], _CACHED_TORCH_STATUS["error"]
+
+
 class MNv4FPNSegmenter:
     """Adapter managing the MNv4-Conv-M-FPN (P2 + Boundary-Aware) model."""
 
@@ -82,15 +101,7 @@ class MNv4FPNSegmenter:
         weights_exist = bool(
             self.weights_path and Path(self.weights_path).is_file()
         )
-        torch_installed = False
-        torch_error: Optional[str] = None
-        try:
-            import torch  # noqa: F401
-            torch_installed = True
-        except ModuleNotFoundError:
-            torch_error = "PyTorch is not installed in the backend environment."
-        except Exception as exc:
-            torch_error = f"PyTorch could not be loaded ({exc})."
+        torch_installed, torch_error = _check_torch_once()
 
         if not torch_installed:
             reason = torch_error
