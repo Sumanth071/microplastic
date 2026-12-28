@@ -577,8 +577,11 @@ def build_15_page_pdf():
             Paragraph(caption, s_cap),
         ])
 
-    def tbl_block(title, rows, widths, center_cols=(), header_center=False, footnote=None):
-        elems = [Paragraph(title, s_tcap), ieee_table(rows, widths, s_cell, s_cell_b, center_cols, header_center)]
+    def tbl_block(title, rows, widths, center_cols=(), header_center=False, footnote=None, section_heading=None):
+        elems = []
+        if section_heading:
+            elems.append(Paragraph(section_heading, s_h1))
+        elems.extend([Paragraph(title, s_tcap), ieee_table(rows, widths, s_cell, s_cell_b, center_cols, header_center)])
         if footnote:
             elems.append(Paragraph(f"<i>{footnote}</i>", ParagraphStyle("FN", fontName="Times-Roman", fontSize=6.8, leading=8.2, spaceBefore=2)))
         elems.append(Spacer(1, 6))
@@ -1519,7 +1522,6 @@ def build_15_page_pdf():
     # =======================================================================
     # APPENDIX A: CONFIGURATION & APPENDIX B: DEMO CATALOG
     # =======================================================================
-    story.append(Paragraph("APPENDIX A<br/>KEY ENVIRONMENT CONFIGURATION VARIABLES", s_h1))
     story.append(tbl_block(
         "TABLE XII<br/>PRIMARY DEPLOYMENT &amp; MODEL CONFIGURATION PARAMETERS",
         [
@@ -1527,7 +1529,7 @@ def build_15_page_pdf():
             ("DATABASE_URL", "PostgreSQL URI (prod) or SQLite fallback"),
             ("SECRET_KEY / JWT_ALG", "HS256 signing key (60m access, 7d refresh)"),
             ("YOLO_MODEL_PATH", "ml_models/detection/best.pt"),
-            ("SEGMENTATION_MODEL_PATH", "ml_models/segmentation/mnv4_conv_m_fpn_best.pth"),
+            ("SEGMENTATION_<br/>MODEL_PATH", "ml_models/segmentation/<br/>mnv4_conv_m_fpn_best.pth"),
             ("DEFAULT_CONF / IOU", "0.25 confidence / 0.45 NMS IoU"),
             ("USE_CELERY", "true (Redis worker) or false (ThreadPool)"),
             ("MAX_UPLOAD_SIZE_MB", "50 MB per microscopic image"),
@@ -1536,9 +1538,9 @@ def build_15_page_pdf():
         ],
         [1.48 * inch, 2.02 * inch],
         header_center=True,
+        section_heading="APPENDIX A<br/>KEY ENVIRONMENT CONFIGURATION VARIABLES",
     ))
 
-    story.append(Paragraph("APPENDIX B<br/>COMPLETE QUICK DEMO SAMPLE CATALOG (DEMO DATA)", s_h1))
     demo_rows = [("Code", "Focus", "Mag.", "Scale (µm/px)", "Sph/Frg/Fib/Flm/Fom")]
     for sp in DEMO_SPECS:
         p = sp["particles"]
@@ -1549,6 +1551,7 @@ def build_15_page_pdf():
         demo_rows,
         [0.86 * inch, 0.56 * inch, 0.36 * inch, 0.62 * inch, 1.10 * inch],
         center_cols=(1, 2, 3, 4), header_center=True,
+        section_heading="APPENDIX B<br/>COMPLETE QUICK DEMO SAMPLE CATALOG (DEMO DATA)",
     ))
 
     story.append(Paragraph("APPENDIX C<br/>LIVE MODEL TRAINING &amp; WEIGHT DEPLOYMENT PROTOCOL", s_h1))
@@ -1607,7 +1610,6 @@ def build_15_page_pdf():
         header_center=True,
     ))
 
-    story.append(Paragraph("APPENDIX E<br/>CODEBASE MODULE INVENTORY", s_h1))
     story.append(tbl_block(
         "TABLE XV<br/>KEY REPOSITORY MODULES AND ENGINEERING RESPONSIBILITIES",
         [
@@ -1621,13 +1623,14 @@ def build_15_page_pdf():
             ("backend/app/ml/evaluation/", "GT-only Precision/Recall/F1/mAP/mIoU/Dice/BF1"),
             ("backend/app/ml/classical_cv.py", "Deterministic OpenCV morphometric fallback engine"),
             ("backend/app/workers/", "Celery + Redis + ThreadPoolExecutor job runner"),
-            ("backend/app/services/demo_service.py", "12-sample synthetic microscopy Quick Demo generator"),
+            ("backend/app/services/<br/>demo_service.py", "12-sample synthetic microscopy Quick Demo generator"),
             ("backend/app/reports/", "ReportLab scientific PDF + Matplotlib + CSV exporter"),
             ("frontend/src/pages/", "14 dashboard/analysis modules + auth &amp; profile views"),
             ("tests/test_api_e2e.py", "End-to-end API, RBAC, honesty, demo &amp; PDF tests"),
         ],
         [1.56 * inch, 1.94 * inch],
         header_center=True,
+        section_heading="APPENDIX E<br/>CODEBASE MODULE INVENTORY",
     ))
 
     story.append(Paragraph("APPENDIX F<br/>SAMPLE REST API CONTRACT PAYLOADS", s_h1))
@@ -1637,7 +1640,7 @@ def build_15_page_pdf():
     ))
     story.append(algo_box(
         "<b>POST /api/analysis/combined</b> (Request)<br/>"
-        "<font face='Courier' size='6.4'>{\n"
+        "<font face='Courier' size='6.4'>{<br/>"
         "&nbsp;&nbsp;\"image_id\": 12,<br/>"
         "&nbsp;&nbsp;\"conf_threshold\": 0.25,<br/>"
         "&nbsp;&nbsp;\"iou_threshold\": 0.45,<br/>"
@@ -1652,7 +1655,6 @@ def build_15_page_pdf():
         "}</font>"
     ))
 
-    story.append(Paragraph("APPENDIX G<br/>LIVE DEPLOYMENT &amp; REPRODUCIBILITY CHECKLIST", s_h1))
     story.append(tbl_block(
         "TABLE XVI<br/>STEP-BY-STEP REPRODUCIBILITY &amp; VALIDATION CHECKLIST",
         [
@@ -1669,9 +1671,9 @@ def build_15_page_pdf():
         ],
         [0.34 * inch, 1.72 * inch, 1.44 * inch],
         center_cols=(0,), header_center=True,
+        section_heading="APPENDIX G<br/>LIVE DEPLOYMENT &amp; REPRODUCIBILITY CHECKLIST",
     ))
 
-    story.append(Paragraph("NOMENCLATURE AND ABBREVIATIONS", s_h1))
     story.append(tbl_block(
         "TABLE XVII<br/>GLOSSARY OF KEY MATHEMATICAL SYMBOLS AND ACRONYMS",
         [
@@ -1690,6 +1692,7 @@ def build_15_page_pdf():
         ],
         [0.98 * inch, 2.52 * inch],
         header_center=True,
+        section_heading="NOMENCLATURE AND ABBREVIATIONS",
     ))
 
     story.append(Paragraph("DATA AND ETHICS STATEMENT", s_h1))
@@ -1704,6 +1707,7 @@ def build_15_page_pdf():
     # =======================================================================
     # REFERENCES (18 CANONICAL, VERIFIED CITATIONS)
     # =======================================================================
+    story.append(PageBreak())
     story.append(Paragraph("REFERENCES", s_h1))
     refs = [
         "[1] R. C. Thompson, Y. Olsen, R. P. Mitchell, A. Davis, S. J. Rowland, A. W. G. John, D. McGonigle, and A. E. Russell, “Lost at sea: Where is all the plastic?,” <i>Science</i>, vol. 304, no. 5672, p. 838, 2004.",
