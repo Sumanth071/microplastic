@@ -1,10 +1,5 @@
 # Enhanced Object Detection and Multi-Scale Boundary-Aware Semantic Segmentation Framework for Automated Microplastic Analysis in Microscopic Images
 
-**Author:** Sumanth Kumar  
-**Affiliation:** Department of Computer Science and Environmental Research — Final-Year Academic Research Project  
-**Source Code:** https://github.com/Sumanth071/microplastic  
-**LaTeX IEEEtran Source:** [ieee_microplastic_paper.tex](file:///c:/Users/Sumanth/Desktop/Projects/Microplastic/paper/ieee_microplastic_paper.tex)
-
 ---
 
 ## Abstract

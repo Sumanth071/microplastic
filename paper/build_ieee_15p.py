@@ -58,7 +58,7 @@ MARGIN_BOT = 0.68 * inch
 GUTTER = 0.25 * inch
 CONTENT_W = PAGE_W - 2 * MARGIN_LR   # 7.25 in
 COL_W = (CONTENT_W - GUTTER) / 2.0   # 3.50 in
-TITLE_H = 1.48 * inch                # Clean full-width 3-line title ONLY (NO author/affiliation/link)
+TITLE_H = 1.45 * inch                # Title-only block (NO author/affiliation/link; rule drawn on canvas)
 
 
 # ---------------------------------------------------------------------------
@@ -525,6 +525,18 @@ def build_15_page_pdf():
     pn_c1 = Frame(MARGIN_LR, MARGIN_BOT, COL_W, pn_h, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0, id="pnc1")
     pn_c2 = Frame(MARGIN_LR + COL_W + GUTTER, MARGIN_BOT, COL_W, pn_h, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0, id="pnc2")
 
+    def _draw_first_page(canvas, doc):
+        canvas.saveState()
+        # Subtle full-width rule directly beneath title frame (cannot overflow into columns!)
+        rule_y = PAGE_H - MARGIN_TOP - TITLE_H + 6
+        canvas.setStrokeColor(colors.HexColor("#94A3B8"))
+        canvas.setLineWidth(0.75)
+        canvas.line(MARGIN_LR, rule_y, PAGE_W - MARGIN_LR, rule_y)
+        canvas.setFont("Times-Roman", 7.8)
+        canvas.setFillColor(colors.HexColor("#475569"))
+        canvas.drawCentredString(PAGE_W / 2, 0.36 * inch, f"— {doc.page} —")
+        canvas.restoreState()
+
     def _footer(canvas, doc):
         canvas.saveState()
         canvas.setFont("Times-Roman", 7.8)
@@ -539,13 +551,13 @@ def build_15_page_pdf():
     doc = BaseDocTemplate(str(OUT_PDF), pagesize=letter,
                           title="Enhanced Object Detection and Multi-Scale Boundary-Aware Semantic Segmentation Framework for Microplastic Analysis")
     doc.addPageTemplates([
-        PageTemplate(id="FirstPage", frames=[title_frame, p1_c1, p1_c2], onPage=_footer),
+        PageTemplate(id="FirstPage", frames=[title_frame, p1_c1, p1_c2], onPage=_draw_first_page),
         PageTemplate(id="LaterPages", frames=[pn_c1, pn_c2], onPage=_footer),
     ])
 
-    # Typography tuned cleanly for a readable, balanced 15-page IEEE two-column manuscript
-    s_title = ParagraphStyle("T", fontName="Times-Roman", fontSize=18.5, leading=23.0, alignment=TA_CENTER, spaceAfter=8)
-    s_abs = ParagraphStyle("Abs", fontName="Times-Roman", fontSize=9.0, leading=11.5, alignment=TA_JUSTIFY, spaceAfter=6)
+    # Typography tuned cleanly for exact alignment & balanced 15-page IEEE two-column layout
+    s_title = ParagraphStyle("T", fontName="Times-Roman", fontSize=17.5, leading=21.8, alignment=TA_CENTER, spaceAfter=0)
+    s_abs = ParagraphStyle("Abs", fontName="Times-Roman", fontSize=9.0, leading=11.6, alignment=TA_JUSTIFY, spaceAfter=6)
     s_h1 = ParagraphStyle("H1", fontName="Times-Roman", fontSize=9.8, leading=13.0, alignment=TA_CENTER, spaceBefore=12, spaceAfter=4.8, keepWithNext=True)
     s_h2 = ParagraphStyle("H2", fontName="Times-Italic", fontSize=9.5, leading=12.0, alignment=TA_LEFT, spaceBefore=8.5, spaceAfter=3.2, keepWithNext=True)
     s_body = ParagraphStyle("B", fontName="Times-Roman", fontSize=9.4, leading=13.0, alignment=TA_JUSTIFY, firstLineIndent=12, spaceAfter=4.5)
@@ -586,18 +598,14 @@ def build_15_page_pdf():
     story = []
 
     # =======================================================================
-    # PAGE 1: TITLE ONLY (AUTHOR/AFFILIATION/REPO BLOCK REMOVED AS REQUESTED)
+    # PAGE 1: TITLE ONLY (NO AUTHOR/AFFILIATION/LINK; CLEAN RULE ON CANVAS)
     # =======================================================================
-    story.append(Spacer(1, 0.14 * inch))
+    story.append(Spacer(1, 0.16 * inch))
     story.append(Paragraph(
         "Enhanced Object Detection and Multi-Scale Boundary-Aware Semantic Segmentation Framework "
         "for Automated Microplastic Analysis in Microscopic Images",
         s_title,
     ))
-    rule = Table([[""]], colWidths=[CONTENT_W])
-    rule.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.HexColor("#94A3B8"))]))
-    story.append(Spacer(1, 10))
-    story.append(rule)
     story.append(FrameBreak())
     story.append(NextPageTemplate("LaterPages"))
 
@@ -1661,6 +1669,27 @@ def build_15_page_pdf():
         ],
         [0.34 * inch, 1.72 * inch, 1.44 * inch],
         center_cols=(0,), header_center=True,
+    ))
+
+    story.append(Paragraph("NOMENCLATURE AND ABBREVIATIONS", s_h1))
+    story.append(tbl_block(
+        "TABLE XVII<br/>GLOSSARY OF KEY MATHEMATICAL SYMBOLS AND ACRONYMS",
+        [
+            ("Symbol / Term", "Definition"),
+            ("C2–C5 / P2–P5", "Encoder &amp; FPN multi-scale feature levels (stride 4–32)"),
+            ("UIB", "Universal Inverted Bottleneck (MobileNetV4 block)"),
+            ("d_fpn", "Unified FPN lateral projection width (128 ch)"),
+            ("Z_b, A_b", "Auxiliary boundary logit &amp; sigmoid attention map"),
+            ("B, Y, Z_s", "Boundary edge target, GT mask, semantic logits"),
+            ("λ_d, λ_b", "Dice (1.0) &amp; Boundary BCE (0.5) loss weights"),
+            ("s (µm/px)", "Optical scale calibration factor (explicitly supplied)"),
+            ("d_eq (µm)", "Circular equivalent diameter = sqrt(4·A / π)"),
+            ("τ_conf / τ_iou", "Detection confidence &amp; NMS IoU thresholds"),
+            ("BF1 / mIoU", "Boundary F1 (2 px tol.) &amp; mean Intersection-over-Union"),
+            ("RBAC / JWT", "Role-Based Access Control / JSON Web Token"),
+        ],
+        [0.98 * inch, 2.52 * inch],
+        header_center=True,
     ))
 
     story.append(Paragraph("DATA AND ETHICS STATEMENT", s_h1))
